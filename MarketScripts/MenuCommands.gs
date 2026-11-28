@@ -38,36 +38,30 @@ function onEdit(e)
     if (nrow == 2) {
       // Добавляем новый заказ с номером 
       Logger.log("Добавляем новый заказ с номером [" + val + "]");
-      addNewOrder(val)
+      addNewOrder(val);
+      br.setValue('');
     }
   }
   else if ((ncol == 7 || ncol == 8) && sname == 'История') {
     // Оформляем трек номер в виде ссылки
     Logger.log("Ввели трек номер [" + val + "]");
 
-    var sURL;
-    // https://t.17track.net/en#nums=AML240103468811YQ
-    // https://www.pochta.ru/tracking?barcode=RM604067579HK
-    // https://global.cainiao.com/newDetail.htm?mailNoList=LP00727861465053
-    // https://global.cainiao.com/newDetail.htm?mailNoList=RLJ10391793
-    switch(val.slice(0, 3)) {
-      case 'LP0': 
-      case 'RLJ': 
-        sURL = "https://global.cainiao.com/newDetail.htm?mailNoList=";
-        break;
-      case 'AML': 
-        sURL = "https://t.17track.net/en#nums=";
-        break;
-      default: 
-        sURL = "https://www.pochta.ru/tracking?barcode=";
-    }
-    sURL += val;
+    const sURL = getTracURL(val);
+
     Logger.log("Оформляем в виде ссылки на отслеживание (" + sURL + ")");
     const URL = SpreadsheetApp.newRichTextValue()
-      .setText(val)
+      .setText("'"+val)
       .setLinkUrl(sURL)
       .build();
     br.setRichTextValue(URL);
+    br.setHorizontalAlignment('left')
+
+    const rPP = ss.getSheetByName('История').getRange(nrow, 9);
+    if (rPP.getValue() == '') {
+      const sPP = getPPstr(getPPbyTrack(val));
+      Logger.log("Определили ПВЗ - " + sPP);
+      rPP.setValue(sPP);
+    }
   }
 }
 

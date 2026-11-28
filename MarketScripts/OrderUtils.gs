@@ -3,7 +3,12 @@
   getMarketStr(mrktId)        получить название площадки
   getOrderURL(orderNum)       получить ссылку на карточку заказа
   getReadableNumber(orderNum) получить читаемый номер заказа
-  addNewOrder(orderNum)
+
+  getPPbyTrack (tracNum)      определить ПВЗ по трек-номеру
+  getPPstr (ppId)             определить ПВЗ по трек-номеру
+  getTracURL(tracNum)         получить ссылку на отслеживание по трек-номеру
+
+  addNewOrder(orderNum)       вставить шаблонные строки по номеру заказа
 */
 
 const mrktAli = 0;
@@ -12,8 +17,48 @@ const mrktYandex = 2;
 const mrktAvito = 3;
 //const mrktWB = 4;
 
+const ppCainiao = 0;
+const ppRusPost = 1;
+const ppOzon = 2;
+const pp5Post = 3;
+const ppWaildberries = 4;
+
 function Test() {
   //
+  const tr1 = '14082426451522';
+  const tr2 = 'LK981840210CN';
+  const tr3 = '99990065170281';
+  const tr4 = 'LP00855840341464';
+  const tr5 = 'RLJ16512038';
+  const tr6 = '18044876-0210-1';
+  const tr7 = 'LP00855840341464';
+
+  const ppS1 = getPPstr(getPPbyTrack(tr1));
+  const ppS2 = getPPstr(getPPbyTrack(tr2));
+  const ppS3 = getPPstr(getPPbyTrack(tr3));
+  const ppS4 = getPPstr(getPPbyTrack(tr4));
+  const ppS5 = getPPstr(getPPbyTrack(tr5));
+  const ppS6 = getPPstr(getPPbyTrack(tr6));
+  const ppS7 = getPPstr(getPPbyTrack(tr7));
+
+  const tu1 = getTracURL(tr1);
+  const tu2 = getTracURL(tr2);
+  const tu3 = getTracURL(tr3);
+  const tu4 = getTracURL(tr4);
+  const tu5 = getTracURL(tr5);
+  const tu6 = getTracURL(tr6);
+  const tu7 = getTracURL(tr7);
+
+  Logger.log('Трэк-номер [ '+tr1+' ] '+ppS1+' URL <'+tu1+'>');
+  Logger.log('Трэк-номер [ '+tr2+' ] '+ppS2+' URL <'+tu2+'>');
+  Logger.log('Трэк-номер [ '+tr3+' ] '+ppS3+' URL <'+tu3+'>');
+  Logger.log('Трэк-номер [ '+tr4+' ] '+ppS4+' URL <'+tu4+'>');
+  Logger.log('Трэк-номер [ '+tr5+' ] '+ppS5+' URL <'+tu5+'>');
+  Logger.log('Трэк-номер [ '+tr6+' ] '+ppS6+' URL <'+tu6+'>');
+  Logger.log('Трэк-номер [ '+tr7+' ] '+ppS7+' URL <'+tu7+'>');
+
+  return;
+
   const s = '<table> <tr> <td> <span style="font-weight: 500; color:#f8f8f8; font-size: 0; line-height: 1px; margin: 0"> Заберите Ваш (1) подарок! </span></div> </td> </tr> </table>';
   const ss = between(s, '<span', '/span');
 
@@ -143,6 +188,69 @@ function getReadableNumber(orderNum) {
   return readableNum;
 }
 
+function getPPbyTrack (tracNum) {
+  //
+  if (~tracNum.indexOf('-')) return (ppOzon)
+  else {
+    //
+    if (tracNum.length == 16) return (ppWaildberries)
+    else if (tracNum.length == 14) {
+      var s = tracNum.slice(0, 4);
+      if (tracNum.slice(0, 4) == '9999') return (pp5Post)
+      else return (ppRusPost);
+    }
+    else if (tracNum.length == 13) return (ppRusPost)
+    else if (tracNum.length == 11) return (ppCainiao)
+    var n = tracNum.length;
+
+  }
+}
+
+function getPPstr (ppId) {
+  //
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const vPP = ss.getRangeByName('ПВЗ').getValues();
+  return vPP[ppId][0];
+}
+
+function getTracURL(tracNum) {
+  //const ppCainiao = 0;
+  //const ppRusPost = 2;
+  //const ppOzon = 3;
+  //const pp5Post = 4;
+  //const ppWaildberries = 5;
+  // Cainiao : RLJ16512038 - https://global.cainiao.com/newDetail.htm?mailNoList=RLJ16512038
+  // Почта : ZS38838845899    - https://www.pochta.ru/tracking?barcode=ZS38838845899
+  // Почта : LK985612062CN    - https://www.pochta.ru/tracking?barcode=LK985612062CN
+  // Почта : 14082426451522   - https://www.pochta.ru/tracking?barcode=14082426451522
+  // OZON  : 18044876-0210-1  - https://tracking.ozon.ru/?track=18044876-0210-1
+  // 5Post : 99990065170281   - https://fivepost.ru/tracking/?id=99990065170281
+  // WB    : LP00855840341464 - https://global.cainiao.com/newDetail.htm?mailNoList=LP00855840341464
+  // WB    : AP00859342394840 - https://global.cainiao.com/newDetail.htm?mailNoList=AP00859342394840
+
+  const postURL = "www.pochta.ru/tracking?barcode"
+  const ozonURL = "tracking.ozon.ru/?track"
+  const post5URL = "fivepost.ru/tracking/?id="
+  const cainiaoURL = "global.cainiao.com/newDetail.htm?mailNoList"
+
+  var tracURL = "https://";
+
+  switch(getPPbyTrack(tracNum)) {
+    case ppRusPost:
+      tracURL += postURL;
+      break;
+    case ppOzon: 
+      tracURL += ozonURL;
+      break;
+    case pp5Post: 
+      tracURL += post5URL;
+      break;
+    default: // ppWaildberries, ppCainiao
+      tracURL += cainiaoURL;
+  }
+  return (tracURL += "=" + tracNum);
+}
+
 function addNewOrder(orderNum) {
   //
   Logger.log("Добавляем новый заказ с номером <" + orderNum + ">");
@@ -152,7 +260,7 @@ function addNewOrder(orderNum) {
   const sOrderHistory = ss.getSheetByName('История');
   sOrderHistory
     .insertRowBefore(3)
-    .getRange(3, 2)
+    .getRange(3, 3)
     .setNumberFormat("dd.MM.yyyy")
     .setValue(new Date());
 
@@ -232,3 +340,4 @@ function addNewOrder(orderNum) {
 
   Logger.log("Добавили: Номер заказа [" + orderNum + "] ссылка на заказ (" + sURL + ")");
 }
+
