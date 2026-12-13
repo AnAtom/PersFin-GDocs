@@ -8,6 +8,15 @@
 
 // 'История' 'Активные' " до d mmmm" .setNumberFormat("HH:mm");
 
+function Test2() {
+  //
+  var e = {source: undefined, range: undefined, value: undefined};
+  e.source = SpreadsheetApp.getActiveSpreadsheet();
+  e.range = e.source.getSheetByName('История').getRange(11, 16);
+  e.value = true;
+  onEdit(e);
+}
+
 function onEdit(e)
 {
   const br = e.range;
@@ -61,6 +70,47 @@ function onEdit(e)
       const sPP = getPPstr(getPPbyTrack(val));
       Logger.log("Определили ПВЗ - " + sPP);
       rPP.setValue(sPP);
+    }
+  } else if (ncol == 16 && sname == 'История') {
+    //
+    Logger.log("Отметили получение на строке " + nrow + " значение " + val);
+    if (br.isPartOfMerge()) Logger.log("Часть объединения. Пропускаем.")
+    else {
+      const sActv = ss.getSheetByName('Активные');
+      const FrmlaHist = "='История'!J" + nrow;
+      var RowActv = ss.getRangeByName('ПолученАктивные').getRow();
+      const maxRow = RowActv-6;
+      const rActvInfo = sActv.getRange(4, 2, RowActv-6);
+      var RowInfo = -1;
+      let RowCnt = 0;
+      while (RowInfo == -1 && RowCnt < maxRow) {
+        const FrmlaActv = rActvInfo.offset(RowCnt, 0, 1, 1).getFormula();
+        if (FrmlaActv == FrmlaHist) RowInfo = RowCnt+4;
+        RowCnt += 7;
+      }
+      Logger.log('На листе "Активные" Нашли на строке ' + RowInfo);
+
+      var RowHist = ss.getRangeByName('ПолученИстория').getRow();
+      Logger.log('На листе "История" строку ' + nrow + ' перемещаем за строку ' + RowHist);
+      RowHist++;
+      const sHist = ss.getSheetByName('История');
+      const DestRow = sHist
+                      .insertRowBefore(RowHist)
+                      .getRange(RowHist, 2, 1, 14);
+      const SrcRow = sHist.getRange(nrow, 2, 1, 14);
+      SrcRow.moveTo(DestRow);
+      Logger.log('Переместили. Удаляем старую строку.');
+      sHist.deleteRow(nrow);
+
+      Logger.log('На листе "Активные" перемещаем за строку ' + RowActv);
+      RowActv++;
+      sActv.insertRowsBefore(RowActv, 7);
+      const rDestActv = sActv.getRange(RowActv, 1);
+      RowInfo--;
+      const rSrcActv = sActv.getRange(RowInfo, 1, 7, 15).moveTo(rDestActv);
+      Logger.log('Переместили. Удаляем старые строки c ' + RowInfo);
+      sActv.deleteRows(RowInfo, 7);
+      Logger.log('Полученый заказ сархивирован.');
     }
   }
 }
