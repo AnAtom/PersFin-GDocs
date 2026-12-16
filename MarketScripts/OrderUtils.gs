@@ -9,6 +9,9 @@
   getTracURL(tracNum)         получить ссылку на отслеживание по трек-номеру
 
   addNewOrder(orderNum)       вставить шаблонные строки по номеру заказа
+
+  findOrder(histLine)         найти заказ на вкладке "Активные" по ссылке на строку вкладки "История"
+  archiveOrder(orderLine)     перенести заказ в "подвал" на вкладке "Активные"
 */
 
 const mrktAli = 0;
@@ -221,6 +224,7 @@ function getTracURL(tracNum) {
   //const ppWaildberries = 5;
   // Cainiao : RLJ16512038 - https://global.cainiao.com/newDetail.htm?mailNoList=RLJ16512038
   // Почта : ZS38838845899    - https://www.pochta.ru/tracking?barcode=ZS38838845899
+  //                            https://t.17track.net/ru?nums=ZS38838845899
   // Почта : LK985612062CN    - https://www.pochta.ru/tracking?barcode=LK985612062CN
   // Почта : 14082426451522   - https://www.pochta.ru/tracking?barcode=14082426451522
   // OZON  : 18044876-0210-1  - https://tracking.ozon.ru/?track=18044876-0210-1
@@ -341,3 +345,35 @@ function addNewOrder(orderNum) {
   Logger.log("Добавили: Номер заказа [" + orderNum + "] ссылка на заказ (" + sURL + ")");
 }
 
+function findOrder(histLine) {
+  // histLine - строка заказа на вкладке История
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sActv = ss.getSheetByName('Активные');
+  const FrmlaHist = "='История'!J" + histLine;
+  const maxRow = ss.getRangeByName('ПолученАктивные').getRow()-6;
+  const rActvInfo = sActv.getRange(4, 2, maxRow);
+  let RowCnt = 0;
+  while (RowCnt < maxRow)
+    if (rActvInfo.offset(RowCnt, 0, 1, 1).getFormula() == FrmlaHist) {
+      RowCnt += 4;
+      Logger.log('На листе "Активные" Нашли на строке ' + RowCnt);
+      return RowCnt;
+    } else RowCnt += 7;
+  Logger.log('Не нашли на ссылку на строку ' + histLine);
+  return -1;
+}
+
+function archiveOrder(orderLine) {
+  // orderLine - первая строка заказа на вкладке Активные
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const arcLine = ss.getRangeByName('ПолученАктивные').getRow()+1;
+  Logger.log('На листе "Активные" со строки ' + orderLine + ' перемещаем на строку ' + arcLine);
+  const sActv = ss.getSheetByName('Активные');
+  sActv.insertRowsBefore(arcLine, 7);
+  sActv
+    .getRange(orderLine, 1, 7, 15)
+    .moveTo(sActv.getRange(arcLine, 1));
+  Logger.log('Переместили. Удаляем старые строки c ' + orderLine);
+  sActv.deleteRows(orderLine, 7);
+  Logger.log('Полученый заказ сархивирован.');
+}

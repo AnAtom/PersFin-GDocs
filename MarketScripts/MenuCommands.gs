@@ -19,44 +19,96 @@ function Test2() {
 
 function onEdit(e)
 {
+  const ss = e.source;
   const br = e.range;
-  const val = e.value; 
-  if (br.getNumColumns() > 1 || val == undefined  || val === '') // Скопировали диапазон или очистили ячейку
+  const val = e.value;
+
+  const dbgR = ss.getRangeByName('флагОтладки');
+  if (dbgR != undefined && dbgR.getValue()) {
+    const dbgS = ss.getSheetByName('dbg');
+    dbgS
+    .getRange(3, 1, 3, 1)
+    .setValues([
+      ['['+val+']'],
+      ["Редактируем на листе [" + br.getSheet().getSheetName() + "] в колонке (" + e.source.getActiveSheet().getRange(1, br.getColumn()).getValue() + ") строку :" + br.getRow() + " диапазон <" + br.getA1Notation() + ">"],
+      ["Format [" + br.getNumberFormat() + "] value (" + val + ") old value (" + e.oldValue + ") isMerge "+br.isPartOfMerge()+" ncol=" + br.getColumn() + " sname=" + br.getSheet().getSheetName()]
+    ]);
+    if (br.isPartOfMerge()) {
+      const mergedRanges = br.getMergedRanges();
+      dbgS
+      .getRange(6, 1, 1, 1)
+      .setValue('Часть объединения. Регионов ' + mergedRanges.length + ' Первая строка ' + mergedRanges[0].getCell(1,1).getRow() + ' Последняя строка ' + mergedRanges[0].getLastRow());
+
+      for (let i = 0; i < mergedRanges.length; i++) {
+        dbgS
+        .getRange(7+i, 1, 1, 2)
+        .setValues([[mergedRanges[i].getA1Notation(), mergedRanges[i].getDisplayValue()]]);
+      }
+    } else dbgS
+        .getRange(6, 1, 2, 2)
+        .setValues([['',''],['','']]);
+  }
+
+  if (val == undefined) {
+    if (br.isPartOfMerge() && br.getColumn() == 7 && br.getSheet().getSheetName() == 'История') {
+      Logger.log('Объединили ячейки ' + br.getA1Notation() + ' на листе История, в колонке Трек.');
+      const mergedRanges = br.getMergedRanges();
+      const bgnLine = mergedRanges[0].getRow();
+      const endLine = mergedRanges[0].getLastRow();
+      const numLine = endLine - bgnLine + 1;
+      Logger.log('Всего '+ numLine +' строк');
+
+      const sHist = br.getSheet();
+      // Объединить даты доставки, ПВЗ, чек-бокс получения (2, 5-9, 16)
+      sHist.getRange(bgnLine, 2, numLine, 1).merge().setVerticalAlignment('middle'); // Магазин
+      sHist.getRange(bgnLine, 5, numLine, 1).merge().setVerticalAlignment('middle'); // Доставка до
+      sHist.getRange(bgnLine, 6, numLine, 1).merge().setVerticalAlignment('middle'); // Доставка от
+      sHist.getRange(bgnLine, 7, numLine, 1).merge().setVerticalAlignment('middle'); // Трек
+      sHist.getRange(bgnLine, 9, numLine, 1).merge().setVerticalAlignment('middle'); // ПВЗ
+      sHist.getRange(bgnLine, 16, numLine, 1).merge().setVerticalAlignment('middle'); // Забрал
+
+      Logger.log('Правим ссылки на вкладке Активные.');
+      const sActv = ss.getSheetByName('Активные');
+      for (let i = bgnLine+1; i <= endLine; i++) {
+        const ordLine = findOrder(i);
+        if (~ordLine) {
+          const ordRng = sActv.getRange(ordLine+1, 2, 3, 3);
+          ordRng.offset(0, 0).setFormula("='История'!E" + bgnLine);
+          ordRng.offset(1, 0).setFormula("='История'!G" + bgnLine);
+          ordRng.offset(2, 1).setFormula("='История'!B" + bgnLine);
+          ordRng.offset(2, 2).setFormula("='История'!I" + bgnLine);
+        }
+      }
+    }
+    return;
+  }
+
+  if (val === '' || br.getNumColumns() > 1) // Скопировали диапазон или очистили ячейку
     return;
 
   const ncol = br.getColumn();
-
-  // SpreadSheet
-  const ss = e.source;
-  let cname = ss.getActiveSheet()
+  let cname = br
+              .getSheet()
               .getRange(1, ncol)
               .getValue();
   if (cname == undefined || cname == '')
     cname = ncol;
   const nrow = br.getRow();
   const sname = br.getSheet().getSheetName();
-  Logger.log("Редактируем на листе [" + sname + "] в колонке (" + cname + ") строку :" + nrow);
-  Logger.log("Format [" + br.getNumberFormat() + "] value (" + val + ") ncol=" + ncol + " sname=" + sname);
+  Logger.log("Редактируем на листе [" + sname + "] в колонке (" + cname + ") строку :" + nrow + " диапазон <" + br.getA1Notation() + ">");
+  Logger.log("Format [" + br.getNumberFormat() + "] value (" + val + ") old value (" + e.oldValue + ") isMerge :" + br.isPartOfMerge() + " ncol=" + ncol + " sname=" + sname);
 
-  const sOrderHistory = ss.getSheetByName('История');
-
-  if (ncol == 2 && sname == 'Активные') {
-    // Добавили номер заказа
-    const sActiveOrders = ss.getSheetByName('Активные');
-
-    if (nrow == 2) {
-      // Добавляем новый заказ с номером 
+  if (ncol == 2 && sname == 'Активные') {                                 // Правили номер заказа
+    if (nrow == 2) {                                                      // Добавляем новый заказ с номером 
       Logger.log("Добавляем новый заказ с номером [" + val + "]");
       addNewOrder(val);
       br.setValue('');
     }
   }
-  else if ((ncol == 7 || ncol == 8) && sname == 'История') {
-    // Оформляем трек номер в виде ссылки
+  else if ((ncol == 7 || ncol == 8) && sname == 'История') {              // Оформляем трек номер в виде ссылки
     Logger.log("Ввели трек номер [" + val + "]");
 
     const sURL = getTracURL(val);
-
     Logger.log("Оформляем в виде ссылки на отслеживание (" + sURL + ")");
     const URL = SpreadsheetApp.newRichTextValue()
       .setText("'"+val)
@@ -71,24 +123,21 @@ function onEdit(e)
       Logger.log("Определили ПВЗ - " + sPP);
       rPP.setValue(sPP);
     }
-  } else if (ncol == 16 && sname == 'История') {
-    //
+  }
+  else if (ncol == 16 && sname == 'История') {                            // Отметили получение заказа
     Logger.log("Отметили получение на строке " + nrow + " значение " + val);
-    if (br.isPartOfMerge()) Logger.log("Часть объединения. Пропускаем.")
-    else {
-      const sActv = ss.getSheetByName('Активные');
-      const FrmlaHist = "='История'!J" + nrow;
-      var RowActv = ss.getRangeByName('ПолученАктивные').getRow();
-      const maxRow = RowActv-6;
-      const rActvInfo = sActv.getRange(4, 2, RowActv-6);
-      var RowInfo = -1;
-      let RowCnt = 0;
-      while (RowInfo == -1 && RowCnt < maxRow) {
-        const FrmlaActv = rActvInfo.offset(RowCnt, 0, 1, 1).getFormula();
-        if (FrmlaActv == FrmlaHist) RowInfo = RowCnt+4;
-        RowCnt += 7;
+    if (br.isPartOfMerge()) {                                             // Отметили на объединении
+      const mergedRanges = br.getMergedRanges();
+      Logger.log('в объединении ' + mergedRanges.length + ' регионов');
+      for (let i = 0; i < mergedRanges.length; i++) {
+        Logger.log(mergedRanges[i].getA1Notation());
+        Logger.log(mergedRanges[i].getDisplayValue());
       }
-      Logger.log('На листе "Активные" Нашли на строке ' + RowInfo);
+      Logger.log('Первая строка ' + mergedRanges[0].getCell(1,1).getRow());
+      Logger.log('Последняя строка ' + mergedRanges[0].getLastRow());
+      Logger.log("Часть объединения. Пропускаем.")
+    } else {                                                              // Отметили на одной строке
+      const RowInfo = findOrder(nrow);
 
       var RowHist = ss.getRangeByName('ПолученИстория').getRow();
       Logger.log('На листе "История" строку ' + nrow + ' перемещаем за строку ' + RowHist);
@@ -102,15 +151,7 @@ function onEdit(e)
       Logger.log('Переместили. Удаляем старую строку.');
       sHist.deleteRow(nrow);
 
-      Logger.log('На листе "Активные" перемещаем за строку ' + RowActv);
-      RowActv++;
-      sActv.insertRowsBefore(RowActv, 7);
-      const rDestActv = sActv.getRange(RowActv, 1);
-      RowInfo--;
-      const rSrcActv = sActv.getRange(RowInfo, 1, 7, 15).moveTo(rDestActv);
-      Logger.log('Переместили. Удаляем старые строки c ' + RowInfo);
-      sActv.deleteRows(RowInfo, 7);
-      Logger.log('Полученый заказ сархивирован.');
+      if (~RowInfo) archiveOrder(RowInfo-1);
     }
   }
 }
