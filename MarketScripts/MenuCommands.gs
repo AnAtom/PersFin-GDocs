@@ -126,28 +126,45 @@ function onEdit(e)
   }
   else if (ncol == 16 && sname == 'История') {                            // Отметили получение заказа
     Logger.log("Отметили получение на строке " + nrow + " значение " + val);
+    var RowHist = ss.getRangeByName('ПолученИстория').getRow();
+    const sHist = br.getSheet();
     if (br.isPartOfMerge()) {                                             // Отметили на объединении
       const mergedRanges = br.getMergedRanges();
+      const bgnLine = mergedRanges[0].getRow();
+      const endLine = mergedRanges[0].getLastRow();
       Logger.log('в объединении ' + mergedRanges.length + ' регионов');
       for (let i = 0; i < mergedRanges.length; i++) {
         Logger.log(mergedRanges[i].getA1Notation());
         Logger.log(mergedRanges[i].getDisplayValue());
       }
-      Logger.log('Первая строка ' + mergedRanges[0].getCell(1,1).getRow());
-      Logger.log('Последняя строка ' + mergedRanges[0].getLastRow());
-      Logger.log("Часть объединения. Пропускаем.")
+      Logger.log('Первая строка ' + bgnLine);
+      Logger.log('Последняя строка ' + endLine);
+      for (let i = bgnLine; i <= endLine; i++) {
+        const ordLine = findOrder(i);
+        if (~ordLine) archiveOrder(ordLine-1);
+      }
+      Logger.log('На листе "История" строки '+bgnLine+'-'+endLine+' перемещаем за строку ' + RowHist++);
+      const cntLine = endLine-bgnLine+1;
+      sHist
+      .getRange(bgnLine, 2, cntLine, 14)
+      .moveTo(
+        sHist
+        .insertRowsBefore(RowHist, cntLine)
+        .getRange(RowHist, 2, cntLine, 14)
+      );
+      Logger.log('Переместили. Удаляем старые строки.');
+      sHist.deleteRows(bgnLine, cntLine);
     } else {                                                              // Отметили на одной строке
       const RowInfo = findOrder(nrow);
 
-      var RowHist = ss.getRangeByName('ПолученИстория').getRow();
-      Logger.log('На листе "История" строку ' + nrow + ' перемещаем за строку ' + RowHist);
-      RowHist++;
-      const sHist = ss.getSheetByName('История');
-      const DestRow = sHist
-                      .insertRowBefore(RowHist)
-                      .getRange(RowHist, 2, 1, 14);
-      const SrcRow = sHist.getRange(nrow, 2, 1, 14);
-      SrcRow.moveTo(DestRow);
+      Logger.log('На листе "История" строку ' + nrow + ' перемещаем за строку ' + RowHist++);
+      sHist
+      .getRange(nrow, 2, 1, 14)
+      .moveTo(
+        sHist
+        .insertRowBefore(RowHist)
+        .getRange(RowHist, 2, 1, 14)
+      );
       Logger.log('Переместили. Удаляем старую строку.');
       sHist.deleteRow(nrow);
 
