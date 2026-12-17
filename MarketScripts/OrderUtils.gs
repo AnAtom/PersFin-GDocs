@@ -350,7 +350,7 @@ function findOrder(histLine) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sActv = ss.getSheetByName('Активные');
   const FrmlaHist = "='История'!J" + histLine;
-  const maxRow = ss.getRangeByName('ПолученАктивные').getRow()-6;
+  const maxRow = ss.getLastRow()-6;
   const rActvInfo = sActv.getRange(4, 2, maxRow);
   let RowCnt = 0;
   while (RowCnt < maxRow)
@@ -366,13 +366,13 @@ function findOrder(histLine) {
 function archiveOrder(orderLine) {
   // orderLine - первая строка заказа на вкладке Активные
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const arcLine = ss.getRangeByName('ПолученАктивные').getRow()+1;
-  Logger.log('На листе "Активные" со строки ' + orderLine + ' перемещаем на строку ' + arcLine);
+  Logger.log('На листе "Активные" со строки ' + orderLine + ' перемещаем на лист "Архив".');
+  const sArchive = ss.getSheetByName('Архив');
+  sArchive.insertRowsAfter(1, 7);
   const sActv = ss.getSheetByName('Активные');
-  sActv.insertRowsBefore(arcLine, 7);
   sActv
     .getRange(orderLine, 1, 7, 15)
-    .moveTo(sActv.getRange(arcLine, 1));
+    .moveTo(sArchive.getRange(2, 1));
   Logger.log('Переместили. Удаляем старые строки c ' + orderLine);
   sActv.deleteRows(orderLine, 7);
   Logger.log('Полученый заказ сархивирован.');

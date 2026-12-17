@@ -83,7 +83,7 @@ function onEdit(e)
     return;
   }
 
-  if (val === '' || br.getNumColumns() > 1) // Скопировали диапазон или очистили ячейку
+  if (val === '' || val == e.oldValue || br.getNumColumns() > 1) // Скопировали диапазон, исправили ссылку или очистили ячейку
     return;
 
   const ncol = br.getColumn();
@@ -104,8 +104,7 @@ function onEdit(e)
       addNewOrder(val);
       br.setValue('');
     }
-  }
-  else if ((ncol == 7 || ncol == 8) && sname == 'История') {              // Оформляем трек номер в виде ссылки
+  } else if ((ncol == 7 || ncol == 8) && sname == 'История') {            // Оформляем трек номер в виде ссылки
     Logger.log("Ввели трек номер [" + val + "]");
 
     const sURL = getTracURL(val);
@@ -123,8 +122,7 @@ function onEdit(e)
       Logger.log("Определили ПВЗ - " + sPP);
       rPP.setValue(sPP);
     }
-  }
-  else if (ncol == 16 && sname == 'История') {                            // Отметили получение заказа
+  } else if (ncol == 16 && sname == 'История') {                          // Отметили получение заказа
     Logger.log("Отметили получение на строке " + nrow + " значение " + val);
     var RowHist = ss.getRangeByName('ПолученИстория').getRow();
     const sHist = br.getSheet();
